@@ -47,7 +47,7 @@
     for (const id of ids) {
       const resp = await fetch('/player/' + org.toUpperCase() + '/' + slug(id), { credentials: 'include' });
       const doc = new DOMParser().parseFromString(await resp.text(), 'text/html');
-      const el = doc.querySelector("span[title='Padel Dubbel'] .tag-duo__value");
+      const el = doc.querySelector("span[title^='Padel Dubbel'] .tag-duo__value");
       if (!el) {
         alert('Geen Padel-Dubbel rating gevonden. Ben je ingelogd op mijnknltb?');
         return;

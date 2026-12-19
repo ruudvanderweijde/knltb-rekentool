@@ -47,7 +47,7 @@ function profileUrl(orgCode, memberId) {
     /login|signin|sso|account|auth/i.test(finalUrl) ||
     (await page.locator('input[type="password"]').count()) > 0;
 
-  const padelDuoCount = await page.locator('span[title="Padel Dubbel"] .tag-duo__value').count();
+  const padelDuoCount = await page.locator('span[title^="Padel Dubbel"] .tag-duo__value').count();
   const anyTagDuo = await page.locator('.tag-duo__value').count();
   const tagTitles = await page.locator('[title]').evaluateAll(els =>
     [...new Set(els.map(e => e.getAttribute('title')).filter(Boolean))]

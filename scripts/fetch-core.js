@@ -139,10 +139,10 @@ async function scrapeNames(page, url, profileUrls) {
 
 async function extractRating(page, url) {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
-  await page.locator('span[title="Padel Dubbel"] .tag-duo__value')
+  await page.locator('span[title^="Padel Dubbel"] .tag-duo__value')
     .first().waitFor({ state: 'attached', timeout: 10_000 });
   const raw = await page
-    .locator('span[title="Padel Dubbel"] .tag-duo__value').first().innerText();
+    .locator('span[title^="Padel Dubbel"] .tag-duo__value').first().innerText();
   const rating = dutchToNumber(raw);
   if (!Number.isFinite(rating)) throw new Error(`Kon rating "${raw}" niet lezen van ${url}`);
   return rating;
