@@ -32,9 +32,11 @@ berekenen (geen proxy-call nodig).
 **Sneller invoeren** (klap *Sneller invoeren* open op de pagina):
 - **Plakveld** — plak de 4 ratings (bijv. `5,5 6 5 4,8`, of regels als `Marlou 5,5`); de
   velden worden ingevuld. Werkt overal, ook op mobiel.
-- **Auto-fill knop (bookmarklet)** — sleep de link naar je bladwijzerbalk. Open dan een
-  mijnknltb **head-2-head** pagina (ingelogd) en klik erop: de 4 padel-dubbel ratings + namen
-  worden opgehaald en de rekentool opent ingevuld. Desktop; de knop moet als **bladwijzer
+- **Auto-fill knop (bookmarklet)** — sleep de link naar je bladwijzerbalk. Klik erop op een
+  mijnknltb-pagina (ingelogd): op een **head-2-head** pagina neemt hij die 4 spelers, op elke
+  andere pagina typ je **4 namen** (gezocht via de spelerszoeker van mijnknltb; bij meerdere
+  treffers kies je er één). De 4 padel-dubbel ratings + namen worden opgehaald en de rekentool
+  opent ingevuld. Desktop; de knop moet als **bladwijzer
   bewaard** worden (browsers blokkeren `javascript:` in de adresbalk).
 
 > **Over de proxy.** De pagina kan de nlpadel-rekentool niet rechtstreeks aanroepen
