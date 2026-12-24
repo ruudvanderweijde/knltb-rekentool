@@ -384,10 +384,16 @@ input:focus, select:focus {
   background: var(--bg);
 }
 
+.score-diff {
+  font-family: monospace;
+  font-weight: 700;
+  font-size: 13px;
+}
+
 .score-label {
   font-family: monospace;
-  font-weight: 600;
   font-size: 13px;
+  color: var(--gray);
 }
 
 .rating-new {

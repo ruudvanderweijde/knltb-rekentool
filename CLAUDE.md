@@ -11,7 +11,7 @@ npm start                         # local web app at http://localhost:3000 (past
 npx serve .                       # serve static calculator only (no fetch UI)
 open index.html                   # open directly in browser (file://)
 
-# CLI: pull 4 KNLTB padel ratings + 18 nlpadel deltas, then open the calculator:
+# CLI: pull 4 KNLTB padel ratings + 26 nlpadel deltas, then open the calculator:
 node scripts/knltb-fetch-ratings.js "<mijnknltb head-2-head URL>" --open
 
 # Public manual-entry page proxy (Cloudflare Worker in proxy/):
@@ -33,7 +33,7 @@ Standalone web page (no build step, no framework) that displays DSS (Dutch padel
 
 **Web UI** (`index.html`, `app.js`, `style.css`):
 - `app.js` reads `R1..R4` and pre-fetched deltas (`w`, `l`) from the URL query string (also accepts hash, for resilience to macOS `open` quirks).
-- Renders combined ratings + win probability locally; renders the 18-row delta table only when pre-fetched data is present. Without pre-fetched data, shows a hint pointing at the CLI.
+- Renders combined ratings + win probability locally; renders the 26-row delta table (one row per team-1 game difference, 0..12 each side, with an example score) only when pre-fetched data is present. Without pre-fetched data, shows a hint pointing at the CLI.
 - **Shareable link**: once deltas are present, `buildShareUrl()` reconstructs a self-contained deep link (`?R..&n=&g=&w=&l=`) and shows it in a read-only field with a "Kopieer link" button (`copyShareLink` → `navigator.clipboard`, falls back to select-on-insecure-context). It is byte-compatible with the CLI's `buildCalcQuery` (names via `encodeURIComponent`, deltas `toFixed(4)`), so share links and CLI links round-trip identically through `applyUrlPrefill`. The recipient needs no proxy call.
 - KNLTB brand colors: blue `#003087`, orange `#F47920`.
 
@@ -44,7 +44,7 @@ Standalone web page (no build step, no framework) that displays DSS (Dutch padel
 - Parses `T1P1MemberID..T2P2MemberID` from a mijnknltb head-2-head URL. Builds each player-profile URL as `/player/<ORG_UUID_UPPER>/<base64("base64:" + memberID)>`.
 - Scrapes the *padel-dubbel* rating from `span[title^="Padel Dubbel"] .tag-duo__value` on each profile (title is now "Padel Dubbel: 7 vanaf 1-1-2027", so prefix-match). MijnKNLTB still shows live ratings on profiles; only the per-match rating history moved to profiel.knltb.nl (visible only for players you played). The h2h page itself displays a player's **tennis enkel** rating, not padel — never extract from there.
 - Scrapes each player's **name** from the h2h page's `/player/<slug>` anchors (matched by slug → reliable, in T1P1..T2P2 order). **Gender is not published anywhere on KNLTB profile/h2h pages** (verified: no meta, icon, gendered rating category, or sex field — only the name differs). So gender is *guessed* from the first name (`guessGender`, small Dutch name list + endings) and **confirmed via an interactive prompt** (`promptGenders`); non-interactive stdin uses the guess. Manual override `--genders=m,m,v,v` (T1P1..T2P2) skips the prompt entirely. Gender feeds the nlpadel form fields `ghp1/ghp2/gvp1/gvp2` and **materially changes the deltas** whenever the two teams differ in gender mix (e.g. ♀♀ vs ♂♂ ≠ ♂♂ vs ♂♂; same-gender-on-both-sides is symmetric, so ♀♀vs♀♀ == ♂♂vs♂♂).
-- POSTs the 18 scenarios as JSON to `https://www.nlpadel.nl/api/clubs/elo/padel` (nlpadel was rebuilt in Nuxt in Dec 2026; the old HTML form + `__RequestVerificationToken` are gone). Body: `ratingHomePlayer1..ratingVisitorPlayer2`, `gender*` (**M=0, V=1**), `winnerIsHome`, `set3TieBreak`, `resultHomeSet1..resultVisitorSet3`; response `homeRatingDelta` (= team-1 delta) / `visitorRatingDelta`. No token, cookies or login; all 18 run in parallel. Field names come from nlpadel's page bundle (`/_nuxt/*.js`, search `elo/padel`) — check there first when it breaks again.
+- POSTs the 26 scenarios as JSON to `https://www.nlpadel.nl/api/clubs/elo/padel` (nlpadel was rebuilt in Nuxt in Dec 2026; the old HTML form + `__RequestVerificationToken` are gone). Body: `ratingHomePlayer1..ratingVisitorPlayer2`, `gender*` (**M=0, V=1**), `winnerIsHome`, `set3TieBreak`, `resultHomeSet1..resultVisitorSet3`; response `homeRatingDelta` (= team-1 delta) / `visitorRatingDelta`. No token, cookies or login; all 26 run in parallel. The delta depends only on winner + total game difference (super tiebreak = 1 game; a winner with ≤0 diff = 0, a loser with ≥0 diff = 0) — hence one scenario per difference. Field names come from nlpadel's page bundle (`/_nuxt/*.js`, search `elo/padel`) — check there first when it breaks again.
 - `--open` writes a tiny temp redirect page in `os.tmpdir()` and opens *that*, because macOS `open` drops the query string from a `file://…?…` URL (treats it as a literal path). The redirect JS-navigates to the full calculator URL, preserving the query.
 
 **Public manual-entry page + nlpadel proxy** (`proxy/`, `app.js` manual mode):

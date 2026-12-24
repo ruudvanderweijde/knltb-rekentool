@@ -3,7 +3,7 @@
 ### 👉 [Open de rekentool](https://ruudvanderweijde.github.io/knltb-rekentool/) — **live, geen login of installatie**
 
 Bereken de DSS-ratingwijziging per uitslag voor een padel-dubbelpartij: vul de vier
-*padel-dubbel* ratings in en zie wat elke score met je rating doet. De 18 uitslag-scenario's
+*padel-dubbel* ratings in en zie wat elke score met je rating doet. De uitslag-scenario's (één per gamesverschil)
 komen van de officiële [nlpadel.nl rekentool][rekentool].
 
 > **Onofficieel.** Niet gelieerd aan of goedgekeurd door de KNLTB of nlpadel. Gebruik op
@@ -18,7 +18,7 @@ komen van de officiële [nlpadel.nl rekentool][rekentool].
 
 Open de [**rekentool-pagina**](https://ruudvanderweijde.github.io/knltb-rekentool/), vul per
 speler de **padel-dubbel rating** in (lees die af op mijnknltb), kies ♂/♀, en klik **Bereken
-ratingwijziging**. Je krijgt de 18 uitslagen met de nieuwe ratings. Werkt op elk apparaat
+ratingwijziging**. Je krijgt per gamesverschil (met een voorbeelduitslag) de nieuwe ratings. Werkt op elk apparaat
 (telefoon/desktop).
 
 De ratings typ je zelf in — een gewone webpagina kan ze niet van je mijnknltb-account lezen
@@ -81,7 +81,7 @@ npm test       # unit tests (DSS-config, gecombineerde ratings, winstverwachting
 
 ```
 index.html, app.js, style.css          ← de webpagina (statisch, query-gestuurd + handmatige invoer)
-config.js, calculator.js, scenarios.js ← DSS-constanten, win-kans, de 18 scenario's
+config.js, calculator.js, scenarios.js ← DSS-constanten, win-kans, de 26 scenario's (per gamesverschil)
 proxy/
   nlpadel-core.mjs                      ← nlpadel-client (fetch + cookie-jar, geen Playwright)
   worker.js, wrangler.toml              ← Cloudflare Worker (POST /deltas) + config

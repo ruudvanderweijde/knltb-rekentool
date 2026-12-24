@@ -6,7 +6,7 @@
 //   PORT=8080 node server.js
 //
 // Flow: paste an h2h URL → confirm the (guessed) genders → the server fetches
-// ratings + names from KNLTB and the 18 deltas from nlpadel, then redirects to
+// ratings + names from KNLTB and the 26 deltas from nlpadel, then redirects to
 // the calculator with everything filled in. All cross-site work happens
 // server-side using the persistent KNLTB session in scripts/.knltb-userdata/.
 
@@ -101,7 +101,7 @@ function confirmPage({ url, names, ratings, guesses }) {
       <input type="hidden" name="r" value="${esc(ratings.join(','))}">
       <input type="hidden" name="n" value="${esc(names.map(x => encodeURIComponent(x || '')).join(','))}">
       ${rows}
-      <button class="btn-primary" type="submit">Bereken 18 uitslagen →</button>
+      <button class="btn-primary" type="submit">Bereken uitslagen →</button>
     </form>
   </section>`);
 }

@@ -1,7 +1,7 @@
 'use strict';
 
 // Fetch padel-doubles ratings + names of the 4 players in a mijnknltb
-// head-to-head URL, then fetch the 18 score-weighted deltas from nlpadel.nl.
+// head-to-head URL, then fetch the 26 score-weighted deltas from nlpadel.nl.
 // Prints a JSON summary plus a deep-link to the local calculator, and can open
 // it. Gender is not on KNLTB, so it is guessed from the name and confirmed
 // interactively (or set with --genders=m,m,v,v).
@@ -91,7 +91,7 @@ async function main() {
     : await promptGenders(names, names.map((n, i) => genderOverride[i] || guessGender(n)));
   console.error(`  Geslacht: ${genders.map(g => g === 'female' ? 'v' : 'm').join(',')}`);
 
-  // 3. The 18 deltas from nlpadel.
+  // 3. The 26 deltas from nlpadel.
   console.error(`  ${WIN_SCENARIOS.length + LOSS_SCENARIOS.length} deltas ophalen van nlpadel.nl...`);
   const { winDeltas, lossDeltas } =
     await fetchAllDeltas({ ratings, genders, onProgress: m => console.error(`    ${m}`) });

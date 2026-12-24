@@ -6,7 +6,7 @@ const PLAYER_NAMES = [...DEFAULT_PLAYER_NAMES];
 // local testing, e.g. http://localhost:8787/deltas
 const DELTAS_API = 'https://knltb-rekentool-proxy.ruudvanderweijde.workers.dev/deltas';
 
-let prefetchedWinDeltas  = null; // array of 9 numbers or null
+let prefetchedWinDeltas  = null; // one number per WIN_SCENARIOS row, or null
 let prefetchedLossDeltas = null;
 
 document.addEventListener('DOMContentLoaded', () => {
@@ -169,7 +169,7 @@ function setShareStatus(text) {
   if (el) el.textContent = text;
 }
 
-// Fetch the 18 deltas from the proxy for the current ratings + genders, then
+// Fetch all deltas from the proxy for the current ratings + genders, then
 // render. Editing the ratings invalidates a previous result, so we always
 // recompute from the inputs on click.
 async function fetchDeltas() {
@@ -230,7 +230,8 @@ function renderGroup(theadId, tbodyId, scenarios, deltas, R1, R2, R3, R4) {
   const [n1, n2, n3, n4] = PLAYER_NAMES.map(escapeHtml);
   document.getElementById(theadId).innerHTML = `
     <tr>
-      <th>Uitslag</th>
+      <th title="Gewonnen min verloren games van team 1 (super tiebreak telt als 1 game)">Games</th>
+      <th>Bijv. uitslag</th>
       <th>&Delta; Team 1</th>
       <th>${n1} nieuw</th>
       <th>${n2} nieuw</th>
@@ -244,6 +245,7 @@ function renderGroup(theadId, tbodyId, scenarios, deltas, R1, R2, R3, R4) {
     const d2 = -d1;
     return `
     <tr>
+      <td class="score-diff">${scenario.diff}</td>
       <td class="score-label">${scenario.label}</td>
       <td class="${deltaClass(d1)}">${fmtDelta(d1)}</td>
       <td class="rating-new">${fmt(R1 + d1)}</td>
