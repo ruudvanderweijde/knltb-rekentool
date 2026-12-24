@@ -17,8 +17,7 @@ const { chromium } = require('playwright');
 
 const ROOT = path.resolve(__dirname, '..');
 const USER_DATA_DIR = path.join(__dirname, '.knltb-userdata');
-const NLPADEL_URL =
-  'https://www.nlpadel.nl/alles-over-padel/speel-padel/speelsterkte-rating/speelsterkte-rekentool/';
+const NLPADEL_API = 'https://www.nlpadel.nl/api/clubs/elo/padel';
 
 const { WIN_SCENARIOS, LOSS_SCENARIOS } = require(path.join(ROOT, 'scenarios.js'));
 
@@ -83,22 +82,6 @@ function guessGender(name) {
 // ── small utils ──────────────────────────────────────────────────────────────
 
 function dutchToNumber(s) { return Number.parseFloat(String(s).trim().replace(',', '.')); }
-function numberToDutch(n) { return String(n).replace('.', ','); }
-
-// Cheap concurrency limiter — no library needed for ~18 small tasks.
-async function mapWithLimit(items, limit, fn) {
-  const out = new Array(items.length);
-  let next = 0;
-  async function worker() {
-    while (true) {
-      const i = next++;
-      if (i >= items.length) return;
-      out[i] = await fn(items[i], i);
-    }
-  }
-  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-  return out;
-}
 
 // ── shared persistent context (serialized: one launch at a time) ──────────────
 
@@ -166,83 +149,62 @@ async function scrapeNamesAndRatings(url, { onProgress = () => {} } = {}) {
 }
 
 // ── nlpadel rekentool ────────────────────────────────────────────────────────
+// The rekentool page (rebuilt in Nuxt, Dec 2026) POSTs JSON to NLPADEL_API — no
+// form, token, cookies or login. Keep identical to proxy/nlpadel-core.mjs.
 
-async function getAntiForgeryToken(ctx) {
-  const resp = await ctx.request.get(NLPADEL_URL, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (knltb-rekentool)' },
-  });
-  if (!resp.ok()) throw new Error(`GET nlpadel form mislukt: ${resp.status()}`);
-  const html = await resp.text();
-  const m = html.match(/name="__RequestVerificationToken"[^>]*value="([^"]+)"/);
-  if (!m) throw new Error('Anti-forgery token niet gevonden in nlpadel-formulier');
-  return m[1];
-}
-
-function buildNlpadelForm({ token, R1, R2, R3, R4, genders, sets, superTiebreak, team1Wins }) {
-  const [s1, s2, s3] = [sets[0] || null, sets[1] || null, sets[2] || null];
-  const [g1, g2, g3, g4] = genders || ['male', 'male', 'male', 'male'];
-  const form = {
-    __RequestVerificationToken: token,
-    hp1: numberToDutch(R1), ghp1: g1,
-    hp2: numberToDutch(R2), ghp2: g2,
-    vp1: numberToDutch(R3), gvp1: g3,
-    vp2: numberToDutch(R4), gvp2: g4,
-    WinnerIsHome: team1Wins ? 'true' : 'false',
-    rhs1: s1 ? String(s1[0]) : '', rvs1: s1 ? String(s1[1]) : '',
-    rhs2: s2 ? String(s2[0]) : '', rvs2: s2 ? String(s2[1]) : '',
-    rhs3: s3 ? String(s3[0]) : '', rvs3: s3 ? String(s3[1]) : '',
+// Field names + gender coding (M=0, else 1) taken from nlpadel's own page bundle.
+function buildNlpadelBody({ R1, R2, R3, R4, genders, sets, superTiebreak, team1Wins }) {
+  const g = (genders || []).map(x => (normalizeGender(x) === 'female' ? 1 : 0));
+  const [s1, s2, s3] = sets;
+  const third = superTiebreak || s3;
+  return {
+    ratingHomePlayer1: R1, genderHomePlayer1: g[0] || 0,
+    ratingHomePlayer2: R2, genderHomePlayer2: g[1] || 0,
+    ratingVisitorPlayer1: R3, genderVisitorPlayer1: g[2] || 0,
+    ratingVisitorPlayer2: R4, genderVisitorPlayer2: g[3] || 0,
+    winnerIsHome: !!team1Wins,
+    set3TieBreak: !!superTiebreak,
+    resultHomeSet1: s1[0], resultVisitorSet1: s1[1],
+    resultHomeSet2: s2[0], resultVisitorSet2: s2[1],
+    ...(third ? { resultHomeSet3: third[0], resultVisitorSet3: third[1] } : {}),
   };
-  if (superTiebreak) {
-    form.rtbs3 = 'true';
-    form.rhs3 = String(superTiebreak[0]);
-    form.rvs3 = String(superTiebreak[1]);
-  }
-  return form;
 }
 
-function parseNlpadelResponse(html) {
-  // <strong> values: [3] deltaTeam1, [7] deltaTeam2 (see collect-nlpadel-data.js)
-  const strongs = [...html.matchAll(/<strong>([^<]+)<\/strong>/g)]
-    .map(m => m[1].trim())
-    .filter(t => /^-?[\d,]+$/.test(t))
-    .map(t => dutchToNumber(t));
-  if (strongs.length < 8) {
-    throw new Error(`nlpadel-respons had ${strongs.length} getallen, verwacht 8`);
-  }
-  const deltaTeam1 = strongs[3];
-  const deltaTeam2 = strongs[7];
-  // The deltas are strictly zero-sum. If they aren't, we parsed the wrong page
-  // (e.g. an SSO/redirect 200 instead of the result) or nlpadel's layout
-  // changed — fail loudly rather than show a plausible-but-wrong rating change.
-  if (Math.abs(deltaTeam1 + deltaTeam2) > 0.001) {
-    throw new Error(`nlpadel-respons niet zero-sum (Δ1=${deltaTeam1}, Δ2=${deltaTeam2}) — verkeerde pagina geparset?`);
+function parseNlpadelResponse(json) {
+  const deltaTeam1 = Number(json && json.homeRatingDelta);
+  const deltaTeam2 = Number(json && json.visitorRatingDelta);
+  // Strictly zero-sum; anything else means the API changed — fail loudly rather
+  // than show a plausible-but-wrong rating change.
+  if (!Number.isFinite(deltaTeam1) || Math.abs(deltaTeam1 + deltaTeam2) > 0.001) {
+    throw new Error(`onverwachte nlpadel-respons: ${JSON.stringify(json).slice(0, 200)}`);
   }
   return { deltaTeam1, deltaTeam2 };
 }
 
-async function fetchScenarioDelta(ctx, params, scenario, team1Wins) {
-  const token = await getAntiForgeryToken(ctx); // single-use per request
-  const form = buildNlpadelForm({
-    token, ...params, sets: scenario.sets, superTiebreak: scenario.superTiebreak, team1Wins,
-  });
-  const resp = await ctx.request.post(NLPADEL_URL, { form, headers: { Referer: NLPADEL_URL } });
-  if (!resp.ok()) throw new Error(`POST nlpadel gaf ${resp.status()} voor ${scenario.label}`);
-  return parseNlpadelResponse(await resp.text());
+async function fetchScenarioDelta(params, scenario, team1Wins) {
+  const body = buildNlpadelBody({ ...params, sets: scenario.sets, superTiebreak: scenario.superTiebreak, team1Wins });
+  for (let attempt = 1; ; attempt++) {
+    const resp = await fetch(NLPADEL_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (resp.ok) return parseNlpadelResponse(await resp.json());
+    if (attempt >= 3) throw new Error(`POST nlpadel gaf ${resp.status} voor ${scenario.label}`);
+  }
 }
 
 // High-level: fetch all 18 deltas for the given ratings + genders.
 async function fetchAllDeltas({ ratings, genders, onProgress = () => {} }) {
-  const [R1, R2, R3, R4] = ratings;
+  const [R1, R2, R3, R4] = ratings.map(Number);
   const params = { R1, R2, R3, R4, genders };
-  return withContext(async (context) => {
-    const winDeltas = await mapWithLimit(WIN_SCENARIOS, 4, (s, i) =>
-      fetchScenarioDelta(context, params, s, true)
-        .then(r => { onProgress(`W${i + 1} ${s.label}: ${r.deltaTeam1}`); return r.deltaTeam1; }));
-    const lossDeltas = await mapWithLimit(LOSS_SCENARIOS, 4, (s, i) =>
-      fetchScenarioDelta(context, params, s, false)
-        .then(r => { onProgress(`L${i + 1} ${s.label}: ${r.deltaTeam1}`); return r.deltaTeam1; }));
-    return { winDeltas, lossDeltas };
-  });
+  const run = (list, win, tag) => Promise.all(list.map((s, i) =>
+    fetchScenarioDelta(params, s, win)
+      .then(r => { onProgress(`${tag}${i + 1} ${s.label}: ${r.deltaTeam1}`); return r.deltaTeam1; })));
+  const [winDeltas, lossDeltas] = await Promise.all([
+    run(WIN_SCENARIOS, true, 'W'), run(LOSS_SCENARIOS, false, 'L'),
+  ]);
+  return { winDeltas, lossDeltas };
 }
 
 // ── calculator query string ──────────────────────────────────────────────────
